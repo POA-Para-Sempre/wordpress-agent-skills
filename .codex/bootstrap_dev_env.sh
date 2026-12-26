@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
+# Create the repository-local Codex validation environment and update only
+# Git's local exclude file; no tracked files or global Python packages change.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 venv_dir="$repo_root/.venv"
-exclude_file="$repo_root/.git/info/exclude"
+exclude_file="$(git -C "$repo_root" rev-parse --git-path info/exclude 2>/dev/null || true)"
+if [[ "$exclude_file" != /* ]]; then
+  exclude_file="$repo_root/$exclude_file"
+fi
 
 if [[ ! -x "$venv_dir/bin/python" ]]; then
   python3 -m venv "$venv_dir"
 fi
 
-if [[ -f "$exclude_file" ]] && ! grep -qxF '.venv/' "$exclude_file"; then
+if [[ -n "$exclude_file" ]]; then
+  mkdir -p "$(dirname "$exclude_file")"
+  touch "$exclude_file"
+fi
+if [[ -n "$exclude_file" ]] && ! grep -qxF '.venv/' "$exclude_file"; then
   printf '\n# Codex local development environment\n.venv/\n' >> "$exclude_file"
 fi
 
